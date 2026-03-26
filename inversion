@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DSE Inversion Master: Not Only... But Also</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
+        
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --accent: #f43f5e;
+            --success: #10b981;
+        }
+
+        /* Prevent overscroll bounce on mobile */
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+            overscroll-behavior: none;
+        }
+
+        .chunk {
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+            user-select: none;
+            touch-action: manipulation; /* Faster taps on mobile */
+        }
+
+        .chunk:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            border-color: var(--primary);
+        }
+
+        .score-pill {
+            background: linear-gradient(90deg, var(--primary) 0%, var(--primary-dark) 100%);
+        }
+
+        @keyframes bounce-in {
+            0% { transform: scale(0.95); opacity: 0; }
+            70% { transform: scale(1.02); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .animate-pop { animation: bounce-in 0.4s ease-out forwards; }
+        
+        .shake { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+        
+        /* Custom scrollbar for inner scrolling areas */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="h-[100dvh] w-full flex flex-col text-slate-900 overflow-hidden">
+    <div id="app" class="w-full h-full flex flex-col relative">
+        
+        <!-- Header & Stats (Shrinks vertically) -->
+        <div id="app-header" class="w-full bg-white/60 backdrop-blur-lg border-b border-slate-200/60 shrink-0 hidden z-20">
+            <div class="px-[clamp(1rem,4vmin,2rem)] py-[clamp(0.5rem,1.5vh,1rem)] max-w-6xl mx-auto w-full flex flex-row justify-between items-center gap-2">
+                <div class="text-left flex-1">
+                    <h1 class="text-[clamp(1rem,3.5vmin,1.5rem)] font-800 text-slate-900 tracking-tight leading-none mb-1">Inversion <span class="text-indigo-600">Master</span></h1>
+                    <p class="text-slate-500 font-medium text-[clamp(0.6rem,2vmin,0.875rem)] leading-none truncate">S6 DSE English Preparation</p>
+                </div>
+                <div class="flex gap-[clamp(0.5rem,2vmin,1rem)] justify-end">
+                    <div class="score-pill px-[clamp(0.75rem,3vmin,1.25rem)] py-[clamp(0.25rem,1vh,0.5rem)] rounded-xl text-white shadow-md flex flex-col justify-center items-center">
+                        <span class="text-[clamp(0.5rem,1.5vmin,0.65rem)] uppercase font-bold opacity-80 block leading-none mb-0.5">Accuracy</span>
+                        <span id="score-display" class="text-[clamp(0.875rem,3vmin,1.25rem)] font-bold leading-none">0%</span>
+                    </div>
+                    <div class="bg-white px-[clamp(0.75rem,3vmin,1.25rem)] py-[clamp(0.25rem,1vh,0.5rem)] rounded-xl border border-slate-200 shadow-sm flex flex-col justify-center items-center">
+                        <span class="text-[clamp(0.5rem,1.5vmin,0.65rem)] uppercase font-bold text-slate-400 block leading-none mb-0.5">Question</span>
+                        <span id="counter-display" class="text-[clamp(0.875rem,3vmin,1.25rem)] font-bold text-slate-700 leading-none">0/15</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Progress bar -->
+        <div id="progress-container" class="w-full bg-slate-200/50 h-[clamp(3px,0.8vh,6px)] shrink-0 hidden z-20">
+            <div id="progress" class="bg-indigo-500 h-full transition-all duration-500 ease-out shadow-[0_0_8px_rgba(99,102,241,0.6)]" style="width: 0%"></div>
+        </div>
+
+        <!-- Main Workspace (Takes all remaining height, no page scroll) -->
+        <div id="game-container" class="flex-1 min-h-0 p-[clamp(1rem,3vmin,2rem)] flex flex-col justify-center items-center w-full relative overflow-hidden">
+            <!-- Dynamic Content -->
+        </div>
+
+        <!-- Feedback Drawer (Absolute overlay or pinned flex item) -->
+        <div id="answer-reveal" class="hidden w-full bg-white/95 backdrop-blur-xl border-t border-slate-200 shrink-0 shadow-[0_-10px_30px_-10px_rgba(0,0,0,0.15)] z-30 transition-transform">
+            <div class="max-w-5xl mx-auto px-[clamp(1rem,4vmin,2rem)] py-[clamp(0.75rem,2vh,1.25rem)] flex flex-col sm:flex-row items-center sm:items-start gap-[clamp(0.75rem,2.5vmin,1.25rem)]">
+                <div id="result-icon" class="w-[clamp(2.5rem,8vmin,3.5rem)] h-[clamp(2.5rem,8vmin,3.5rem)] rounded-full flex items-center justify-center flex-shrink-0 shadow-sm text-[clamp(1.25rem,4vmin,1.75rem)]"></div>
+                <div class="flex-grow text-center sm:text-left w-full flex flex-col justify-center">
+                    <p id="result-title" class="text-[clamp(0.65rem,2.5vmin,0.875rem)] font-bold uppercase tracking-wider mb-0.5"></p>
+                    <p id="correct-text" class="text-slate-900 font-mono text-[clamp(0.9rem,3.5vmin,1.25rem)] font-bold leading-tight"></p>
+                    <p id="explanation-text" class="text-slate-600 text-[clamp(0.75rem,2.5vmin,0.9rem)] font-medium mt-1 leading-snug"></p>
+                </div>
+                <button id="next-btn" class="bg-slate-900 text-white px-[clamp(1.25rem,4vmin,2rem)] py-[clamp(0.5rem,2vh,1rem)] rounded-xl font-bold text-[clamp(0.9rem,3vmin,1.125rem)] hover:bg-indigo-600 active:scale-95 transition shadow-lg shadow-indigo-100 flex-shrink-0 w-full sm:w-auto mt-1 sm:mt-0">Continue</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const pool = {
+            reorder: [
+                { context: 'Pollution', original: 'The law can ban plastics and tax bags.', chunks: ['not only', 'can', 'the law', 'ban plastics', 'but also', 'tax bags'], correctAnswers: ['not only can the law ban plastics but also tax bags'], explanation: 'Auxiliary "can" must come before the subject.' },
+                { context: 'Health', original: 'Social media should provide support and protect privacy.', chunks: ['not only', 'should', 'social media', 'provide support', 'but it should', 'also protect', 'privacy'], correctAnswers: ['not only should social media provide support but it should also protect privacy'], explanation: 'Modal "should" moves to the inverted position.' },
+                { context: 'Tourism', original: 'Restoring buildings will boost tourism and create jobs.', chunks: ['not only', 'will', 'restoring buildings', 'boost tourism', 'but also', 'create jobs'], correctAnswers: ['not only will restoring buildings boost tourism but also create jobs'], explanation: 'Future "will" precedes the subject.' },
+                { context: 'Housing', original: 'Housing must be safe and remain affordable.', chunks: ['not only', 'must', 'housing', 'be safe', 'but also', 'remain affordable'], correctAnswers: ['not only must housing be safe but also remain affordable'], explanation: 'Modal "must" takes the inverted position.' },
+                { context: 'Athletics', original: 'The grant could fund athletes and improve facilities.', chunks: ['not only', 'could', 'the grant', 'fund athletes', 'but also', 'improve facilities'], correctAnswers: ['not only could the grant fund athletes but also improve facilities'], explanation: 'Conditional "could" creates the inversion.' },
+                { context: 'AI Tech', original: 'The software can detect errors and suggest fixes.', chunks: ['not only', 'can', 'the software', 'detect errors', 'but also', 'suggest fixes'], correctAnswers: ['not only can the software detect errors but also suggest fixes'], explanation: 'Place "can" before "the software".' },
+                { context: 'City Life', original: 'The park will provide shade and reduce noise.', chunks: ['not only', 'will', 'the park', 'provide shade', 'but also', 'reduce noise'], correctAnswers: ['not only will the park provide shade but also reduce noise'], explanation: 'Invert the auxiliary "will".' },
+                { context: 'Economy', original: 'Interest rates might fall and spur spending.', chunks: ['not only', 'might', 'interest rates', 'fall', 'but they might', 'also spur', 'spending'], correctAnswers: ['not only might interest rates fall but they might also spur spending'], explanation: 'Modal "might" comes before the subject.' },
+                { context: 'Culture', original: 'Music can bridge gaps and heal wounds.', chunks: ['not only', 'can', 'music', 'bridge gaps', 'but also', 'heal wounds'], correctAnswers: ['not only can music bridge gaps but also heal wounds'], explanation: 'Simple inversion with "can".' },
+                { context: 'Safety', original: 'Laws should be strict and remain fair.', chunks: ['not only', 'should', 'laws', 'be strict', 'but also', 'remain fair'], correctAnswers: ['not only should laws be strict but also remain fair'], explanation: 'Move "should" to the front.' },
+                { context: 'Transport', original: 'The train is fast and runs on time.', chunks: ['not only', 'is', 'the train', 'fast', 'but also', 'runs on time'], correctAnswers: ['not only is the train fast but also runs on time'], explanation: 'Verb-to-be "is" is the auxiliary here.' },
+                { context: 'Education', original: 'Teachers must be patient and show empathy.', chunks: ['not only', 'must', 'teachers', 'be patient', 'but also', 'show empathy'], correctAnswers: ['not only must teachers be patient but also show empathy'], explanation: 'Invert "must" and "teachers".' },
+                { context: 'Nature', original: 'Trees can absorb CO2 and release oxygen.', chunks: ['not only', 'can', 'trees', 'absorb CO2', 'but also', 'release oxygen'], correctAnswers: ['not only can trees absorb CO2 but also release oxygen'], explanation: 'Move "can" to the front.' },
+                { context: 'Business', original: 'The plan will reduce costs and save time.', chunks: ['not only', 'will', 'the plan', 'reduce costs', 'but also', 'save time'], correctAnswers: ['not only will the plan reduce costs but also save time'], explanation: 'Standard future inversion.' },
+                { context: 'Cooking', original: 'This dish should taste good and look great.', chunks: ['not only', 'should', 'this dish', 'taste good', 'but also', 'look great'], correctAnswers: ['not only should this dish taste good but also look great'], explanation: 'Invert "should" before "this dish".' }
+            ],
+            completion: [
+                { context: 'EV Cars', text: 'Not only _______ the government subsidize cars, but it also improves infrastructure.', options: ['does', 'do', 'is', 'has'], correctIndex: 0, correctFull: 'Not only does the government subsidize...', explanation: '"Government" is singular.' },
+                { context: 'Youth', text: 'Not only _______ children exposed to bullying, but they also risk data theft.', options: ['are', 'is', 'do', 'have'], correctIndex: 0, correctFull: 'Not only are children exposed...', explanation: '"Children" is plural.' },
+                { context: 'Parks', text: 'Not only _______ public parks offer relaxation, but they also reduce heat.', options: ['do', 'does', 'is', 'are'], correctIndex: 0, correctFull: 'Not only do public parks offer...', explanation: '"Parks" is plural.' },
+                { context: 'AI', text: 'Not only _______ AI personalize learning, but it also helps teachers.', options: ['can', 'is', 'do', 'does'], correctIndex: 0, correctFull: 'Not only can AI personalize...', explanation: '"Can" is the modal for ability.' },
+                { context: 'Poverty', text: 'Not only _______ the wealth gap widening, but costs are also rising.', options: ['is', 'does', 'has', 'are'], correctIndex: 0, correctFull: 'Not only is the wealth gap widening...', explanation: 'Present continuous requires "is".' },
+                { context: 'Space', text: 'Not only _______ NASA explore Mars, but it also studies the Sun.', options: ['does', 'do', 'is', 'has'], correctIndex: 0, correctFull: 'Not only does NASA explore...', explanation: 'NASA is a singular organization.' },
+                { context: 'Volunteers', text: 'Not only _______ students gain experience, but they also help the community.', options: ['do', 'does', 'is', 'has'], correctIndex: 0, correctFull: 'Not only do students gain...', explanation: 'Plural subject.' },
+                { context: 'Vaccines', text: 'Not only _______ the vaccine protect you, but it also protects others.', options: ['does', 'do', 'is', 'has'], correctIndex: 0, correctFull: 'Not only does the vaccine...', explanation: 'Singular subject.' },
+                { context: 'Internet', text: 'Not only _______ the connection fast, but it is also very stable.', options: ['is', 'does', 'do', 'has'], correctIndex: 0, correctFull: 'Not only is the connection fast...', explanation: 'Verb-to-be for description.' },
+                { context: 'Gyms', text: 'Not only _______ members get a locker, but they also get free towels.', options: ['do', 'does', 'is', 'are'], correctIndex: 0, correctFull: 'Not only do members get...', explanation: 'Plural subject.' },
+                { context: 'Libraries', text: 'Not only _______ the library offer books, but it also provides WiFi.', options: ['does', 'do', 'is', 'has'], correctIndex: 0, correctFull: 'Not only does the library offer...', explanation: 'Singular subject.' },
+                { context: 'Rivers', text: 'Not only _______ the water cold, but the current is also strong.', options: ['is', 'are', 'does', 'do'], correctIndex: 0, correctFull: 'Not only is the water cold...', explanation: 'Uncountable noun uses "is".' },
+                { context: 'Bees', text: 'Not only _______ bees produce honey, but they also pollinate crops.', options: ['do', 'does', 'is', 'are'], correctIndex: 0, correctFull: 'Not only do bees produce...', explanation: 'Plural subject.' },
+                { context: 'Sleep', text: 'Not only _______ rest improve memory, but it also aids recovery.', options: ['does', 'do', 'is', 'has'], correctIndex: 0, correctFull: 'Not only does rest improve...', explanation: 'Singular subject.' },
+                { context: 'History', text: 'Not only _______ museums preserve art, but they also educate children.', options: ['do', 'does', 'is', 'are'], correctIndex: 0, correctFull: 'Not only do museums preserve...', explanation: 'Plural subject.' }
+            ],
+            correctness: [
+                { context: 'Tourism', text: 'Not only the government will promote tourism, but it also creates jobs.', options: ['Correct', 'Incorrect'], correctIndex: 1, correctFull: 'Incorrect (Missing Inversion)', explanation: 'Should be: "Not only will the government promote..."' },
+                { context: 'Health', text: 'Not only does exercise improve physical health, but it also boosts mood.', options: ['Correct', 'Incorrect'], correctIndex: 0, correctFull: 'Correct', explanation: '"Does" is correctly placed.' },
+                { context: 'Energy', text: 'Not only is renewable energy clean, but it also becomes cheaper.', options: ['Correct', 'Incorrect'], correctIndex: 0, correctFull: 'Correct', explanation: '"Is" is correctly inverted.' },
+                { context: 'Education', text: 'Not only schools provide books, but they also offer free meals.', options: ['Correct', 'Incorrect'], correctIndex: 1, correctFull: 'Incorrect (Missing Inversion)', explanation: 'Should be: "Not only do schools provide..."' },
+                { context: 'Environment', text: 'Not only can we reduce waste, but we also save energy.', options: ['Correct', 'Incorrect'], correctIndex: 0, correctFull: 'Correct', explanation: '"Can" is correctly placed.' },
+                { context: 'Tech', text: 'Not only smartphones are popular, but they are also essential.', options: ['Correct', 'Incorrect'], correctIndex: 1, correctFull: 'Incorrect (Missing Inversion)', explanation: 'Should be: "Not only are smartphones popular..."' },
+                { context: 'Traffic', text: 'Not only does public transport save time, but it reduces pollution.', options: ['Correct', 'Incorrect'], correctIndex: 0, correctFull: 'Correct', explanation: 'Correct use of "does".' },
+                { context: 'Privacy', text: 'Not only data is encrypted, but it is also stored securely.', options: ['Correct', 'Incorrect'], correctIndex: 1, correctFull: 'Incorrect (Missing Inversion)', explanation: 'Should be: "Not only is data encrypted..."' },
+                { context: 'Job Market', text: 'Not only will automation change work, but it will create new roles.', options: ['Correct', 'Incorrect'], correctIndex: 0, correctFull: 'Correct', explanation: 'Correct use of "will".' },
+                { context: 'Fashion', text: 'Not only designers create clothes, but they also set trends.', options: ['Correct', 'Incorrect'], correctIndex: 1, correctFull: 'Incorrect (Missing Inversion)', explanation: 'Should be: "Not only do designers create..."' },
+                { context: 'Cooking', text: 'Not only is salt a flavor, but it is also a preservative.', options: ['Correct', 'Incorrect'], correctIndex: 0, correctFull: 'Correct', explanation: 'Correct inversion of "is".' },
+                { context: 'Law', text: 'Not only rules are needed, but they must be followed.', options: ['Correct', 'Incorrect'], correctIndex: 1, correctFull: 'Incorrect (Missing Inversion)', explanation: 'Should be: "Not only are rules needed..."' },
+                { context: 'Space', text: 'Not only can stars be bright, but they can be far away.', options: ['Correct', 'Incorrect'], correctIndex: 0, correctFull: 'Correct', explanation: 'Correct use of "can".' },
+                { context: 'Art', text: 'Not only painters use brushes, but they use palettes too.', options: ['Correct', 'Incorrect'], correctIndex: 1, correctFull: 'Incorrect (Missing Inversion)', explanation: 'Should be: "Not only do painters use..."' },
+                { context: 'Media', text: 'Not only is news shared online, but it is shared on TV.', options: ['Correct', 'Incorrect'], correctIndex: 0, correctFull: 'Correct', explanation: 'Correct inversion of "is".' }
+            ]
+        };
+
+        let activeQuestions = [];
+        let currentStage = 0;
+        let correctCount = 0;
+        let wrongQuestions = [];
+
+        const gameContainer = document.getElementById('game-container');
+        const answerReveal = document.getElementById('answer-reveal');
+        const scoreDisplay = document.getElementById('score-display');
+        const counterDisplay = document.getElementById('counter-display');
+        const progress = document.getElementById('progress');
+        const appHeader = document.getElementById('app-header');
+        const progressContainer = document.getElementById('progress-container');
+
+        function startPractice(retryWrong = false) {
+            if (retryWrong) {
+                activeQuestions = [...wrongQuestions];
+            } else {
+                activeQuestions = [
+                    ...[...pool.reorder].sort(() => 0.5 - Math.random()).slice(0, 5).map(q => ({...q, type: 'chunk-reorder'})),
+                    ...[...pool.completion].sort(() => 0.5 - Math.random()).slice(0, 5).map(q => ({...q, type: 'completion'})),
+                    ...[...pool.correctness].sort(() => 0.5 - Math.random()).slice(0, 5).map(q => ({...q, type: 'correctness'}))
+                ];
+                activeQuestions.sort(() => 0.5 - Math.random());
+            }
+            
+            currentStage = 0;
+            correctCount = 0;
+            wrongQuestions = [];
+            scoreDisplay.innerText = "0%";
+            appHeader.classList.remove('hidden');
+            progressContainer.classList.remove('hidden');
+            initStage();
+        }
+
+        function showTutorial() {
+            appHeader.classList.add('hidden');
+            progressContainer.classList.add('hidden');
+            gameContainer.innerHTML = `
+                <div class="animate-pop flex flex-col items-center justify-center w-full max-w-5xl mx-auto h-full max-h-full">
+                    <div class="text-center shrink-0 mb-[clamp(1rem,3vh,2rem)]">
+                        <h2 class="text-[clamp(1.5rem,6vmin,3rem)] font-extrabold text-slate-900 mb-1 tracking-tight leading-tight">The "Golden Rule" of Inversion</h2>
+                        <p class="text-slate-500 font-medium text-[clamp(0.85rem,3vmin,1.1rem)] leading-tight">Master these 3 rules for your DSE English Paper 2.</p>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-[clamp(0.5rem,2vmin,1rem)] w-full overflow-y-auto shrink pb-2">
+                        <div class="flex items-start md:flex-col gap-[clamp(0.5rem,2vmin,1rem)] p-[clamp(1rem,3vmin,1.5rem)] bg-indigo-50/50 rounded-[clamp(1rem,3vmin,1.25rem)] border border-indigo-100/50 shadow-sm">
+                            <span class="bg-indigo-600 text-white w-[clamp(1.75rem,5vmin,2.5rem)] h-[clamp(1.75rem,5vmin,2.5rem)] rounded-full flex items-center justify-center font-bold flex-shrink-0 text-[clamp(0.875rem,3vmin,1.25rem)]">1</span>
+                            <div>
+                                <h4 class="font-bold text-indigo-900 text-[clamp(1rem,3vmin,1.25rem)] mb-0.5">The Split</h4>
+                                <p class="text-indigo-700 text-[clamp(0.75rem,2.5vmin,0.95rem)] leading-snug">Put the helping verb (can/is/does) BEFORE the subject when starting with "Not only".</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start md:flex-col gap-[clamp(0.5rem,2vmin,1rem)] p-[clamp(1rem,3vmin,1.5rem)] bg-indigo-50/50 rounded-[clamp(1rem,3vmin,1.25rem)] border border-indigo-100/50 shadow-sm">
+                            <span class="bg-indigo-600 text-white w-[clamp(1.75rem,5vmin,2.5rem)] h-[clamp(1.75rem,5vmin,2.5rem)] rounded-full flex items-center justify-center font-bold flex-shrink-0 text-[clamp(0.875rem,3vmin,1.25rem)]">2</span>
+                            <div>
+                                <h4 class="font-bold text-indigo-900 text-[clamp(1rem,3vmin,1.25rem)] mb-0.5">The "Do" Support</h4>
+                                <p class="text-indigo-700 text-[clamp(0.75rem,2.5vmin,0.95rem)] leading-snug">If there is no "can/will/is", you must add "do/does/did" before the subject.</p>
+                            </div>
+                        </div>
+                        <div class="flex items-start md:flex-col gap-[clamp(0.5rem,2vmin,1rem)] p-[clamp(1rem,3vmin,1.5rem)] bg-indigo-50/50 rounded-[clamp(1rem,3vmin,1.25rem)] border border-indigo-100/50 shadow-sm">
+                            <span class="bg-indigo-600 text-white w-[clamp(1.75rem,5vmin,2.5rem)] h-[clamp(1.75rem,5vmin,2.5rem)] rounded-full flex items-center justify-center font-bold flex-shrink-0 text-[clamp(0.875rem,3vmin,1.25rem)]">3</span>
+                            <div>
+                                <h4 class="font-bold text-indigo-900 text-[clamp(1rem,3vmin,1.25rem)] mb-0.5">No Clues</h4>
+                                <p class="text-indigo-700 text-[clamp(0.75rem,2.5vmin,0.95rem)] leading-snug">You must find the correct order without punctuation hints.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <button onclick="startPractice()" class="w-full md:w-2/3 lg:w-1/2 bg-indigo-600 text-white py-[clamp(0.75rem,2vh,1.25rem)] rounded-xl font-bold text-[clamp(1rem,3vmin,1.25rem)] hover:bg-indigo-700 transition shadow-lg shrink-0 mt-[clamp(1rem,3vh,2rem)] active:scale-95">Start Challenge</button>
+                </div>
+            `;
+        }
+
+        function initStage() {
+            const q = activeQuestions[currentStage];
+            answerReveal.classList.add('hidden');
+            gameContainer.innerHTML = '';
+            
+            counterDisplay.innerText = `${currentStage + 1}/${activeQuestions.length}`;
+            progress.style.width = `${((currentStage) / activeQuestions.length) * 100}%`;
+
+            if (q.type === 'chunk-reorder') renderChunkReorder(q);
+            else if (q.type === 'completion') renderCompletion(q);
+            else if (q.type === 'correctness') renderCorrectness(q);
+        }
+
+        function renderChunkReorder(q) {
+            const shuffled = [...q.chunks].sort(() => Math.random() - 0.5);
+            gameContainer.innerHTML = `
+                <div class="animate-pop flex flex-col w-full max-w-4xl mx-auto h-full max-h-full justify-center">
+                    <div class="shrink-0 text-center mb-[clamp(0.5rem,2vh,1.5rem)]">
+                        <span class="inline-block px-[clamp(0.5rem,2vmin,0.75rem)] py-[clamp(0.1rem,1vmin,0.25rem)] bg-rose-100 text-rose-700 rounded-full text-[clamp(0.55rem,1.8vmin,0.7rem)] font-bold uppercase tracking-wide mb-1">Rewrite • ${q.context}</span>
+                        <h3 class="text-[clamp(1rem,4vmin,1.75rem)] font-bold text-slate-800 italic opacity-90 leading-snug">"${q.original}"</h3>
+                    </div>
+                    
+                    <div class="flex-1 flex flex-col gap-[clamp(0.5rem,2vh,1.5rem)] min-h-0 w-full justify-center">
+                        <div id="build-area" class="p-[clamp(0.5rem,2vmin,1.5rem)] bg-white/60 backdrop-blur-sm border-2 border-dashed border-slate-300 rounded-[clamp(0.75rem,3vmin,1.5rem)] flex flex-wrap content-start gap-[clamp(0.25rem,1.5vmin,0.5rem)] items-center min-h-[clamp(60px,15vh,120px)] shadow-inner transition-all w-full overflow-y-auto">
+                            <span id="placeholder" class="text-slate-400 italic text-[clamp(0.85rem,2.5vmin,1.1rem)] w-full text-center my-auto">Tap chunks below...</span>
+                        </div>
+                        
+                        <div id="chunk-bank" class="flex flex-wrap gap-[clamp(0.25rem,1.5vmin,0.5rem)] justify-center shrink-0 max-h-[30vh] overflow-y-auto p-1">
+                            ${shuffled.map(c => `<div onclick="pickChunk(this)" class="chunk bg-white border-2 border-slate-200 px-[clamp(0.5rem,2vmin,1rem)] py-[clamp(0.35rem,1.5vh,0.65rem)] rounded-lg shadow-sm font-bold text-slate-700 hover:border-indigo-500 hover:text-indigo-600 transition-all text-[clamp(0.75rem,2.5vmin,1.1rem)] leading-none">${c}</div>`).join('')}
+                        </div>
+                    </div>
+                    
+                    <button id="check-btn" onclick="checkChunkOrder()" class="w-full shrink-0 bg-slate-200 text-slate-400 py-[clamp(0.75rem,2vh,1.25rem)] rounded-xl font-bold text-[clamp(0.9rem,3vmin,1.15rem)] cursor-not-allowed mt-[clamp(0.5rem,2vh,1.5rem)] transition-all" disabled>Check Order</button>
+                </div>
+            `;
+        }
+
+        function renderCompletion(q) {
+            gameContainer.innerHTML = `
+                <div class="animate-pop flex flex-col w-full max-w-4xl mx-auto h-full justify-center">
+                    <div class="shrink-0 text-center mb-[clamp(0.75rem,2vh,1.5rem)]">
+                         <span class="inline-block px-[clamp(0.5rem,2vmin,0.75rem)] py-[clamp(0.1rem,1vmin,0.25rem)] bg-amber-100 text-amber-700 rounded-full text-[clamp(0.55rem,1.8vmin,0.7rem)] font-bold uppercase tracking-wide">Completion • ${q.context}</span>
+                    </div>
+                    
+                    <div class="shrink-0 p-[clamp(1rem,4vmin,2.5rem)] bg-white/80 backdrop-blur-sm border border-slate-200 rounded-[clamp(1rem,3vmin,1.5rem)] shadow-sm text-[clamp(1rem,4vmin,2rem)] font-semibold text-slate-800 leading-snug text-center w-full mb-[clamp(1rem,3vh,2rem)] flex items-center justify-center min-h-[15vh]">
+                        ${q.text.replace('_______', '<span class="inline-block w-[clamp(2.5rem,8vmin,5rem)] border-b-[clamp(2px,0.5vmin,4px)] border-indigo-400 text-indigo-600 mx-[clamp(0.2rem,1vmin,0.5rem)] text-center pb-0.5">?</span>')}
+                    </div>
+                    
+                    <div id="options-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-[clamp(0.5rem,2vmin,1rem)] shrink-0 w-full overflow-y-auto">
+                        ${q.options.map((opt, i) => `
+                            <button onclick="checkCompletion(${i})" class="p-[clamp(0.75rem,3vmin,1.25rem)] bg-white border-2 border-slate-100 rounded-[clamp(0.75rem,3vmin,1.25rem)] hover:border-indigo-400 hover:bg-indigo-50 font-extrabold text-[clamp(0.9rem,3vmin,1.25rem)] text-slate-700 transition-all group shadow-sm hover:shadow-md text-left flex items-center">
+                                <span class="text-slate-300 mr-[clamp(0.5rem,2vmin,0.75rem)] group-hover:text-indigo-300 transition-colors">${String.fromCharCode(65+i)}.</span> ${opt}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderCorrectness(q) {
+            gameContainer.innerHTML = `
+                <div class="animate-pop flex flex-col w-full max-w-4xl mx-auto h-full justify-center">
+                    <div class="shrink-0 text-center mb-[clamp(0.75rem,2vh,1.5rem)]">
+                        <span class="inline-block px-[clamp(0.5rem,2vmin,0.75rem)] py-[clamp(0.1rem,1vmin,0.25rem)] bg-emerald-100 text-emerald-700 rounded-full text-[clamp(0.55rem,1.8vmin,0.7rem)] font-bold uppercase tracking-wide">Grammar Check • ${q.context}</span>
+                    </div>
+                    
+                    <div class="shrink-0 p-[clamp(1rem,4vmin,2.5rem)] bg-slate-900 text-white rounded-[clamp(1rem,3vmin,1.5rem)] shadow-xl text-[clamp(1rem,4vmin,2rem)] font-bold leading-snug text-center w-full mb-[clamp(1rem,3vh,2rem)] flex items-center justify-center min-h-[15vh]">
+                        "${q.text}"
+                    </div>
+                    
+                    <div id="options-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-[clamp(0.5rem,2vmin,1rem)] shrink-0 w-full">
+                        ${q.options.map((opt, i) => `
+                            <button onclick="checkCompletion(${i})" class="p-[clamp(0.75rem,3vmin,1.25rem)] bg-white border-2 border-slate-100 rounded-[clamp(0.75rem,3vmin,1.25rem)] hover:border-indigo-400 hover:bg-indigo-50 font-extrabold text-[clamp(1rem,3.5vmin,1.5rem)] text-slate-700 transition-all shadow-sm hover:shadow-md text-center">
+                                ${opt}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function pickChunk(el) {
+            const buildArea = document.getElementById('build-area');
+            const placeholder = document.getElementById('placeholder');
+            const checkBtn = document.getElementById('check-btn');
+            if (placeholder) placeholder.remove();
+            el.onclick = () => unpickChunk(el);
+            buildArea.appendChild(el);
+            checkBtn.disabled = false;
+            checkBtn.classList.replace('bg-slate-200', 'bg-slate-900');
+            checkBtn.classList.replace('text-slate-400', 'text-white');
+            checkBtn.classList.add('shadow-md');
+        }
+
+        function unpickChunk(el) {
+            const bank = document.getElementById('chunk-bank');
+            el.onclick = () => pickChunk(el);
+            bank.appendChild(el);
+            if (document.getElementById('build-area').children.length === 0) {
+                document.getElementById('build-area').innerHTML = '<span id="placeholder" class="text-slate-400 italic text-[clamp(0.85rem,2.5vmin,1.1rem)] w-full text-center my-auto">Tap chunks below...</span>';
+                const cb = document.getElementById('check-btn');
+                cb.disabled = true;
+                cb.classList.replace('bg-slate-900', 'bg-slate-200');
+                cb.classList.replace('text-white', 'text-slate-400');
+                cb.classList.remove('shadow-md');
+            }
+        }
+
+        function checkChunkOrder() {
+            disableAllInputs();
+            const q = activeQuestions[currentStage];
+            const userStr = Array.from(document.getElementById('build-area').children).map(c => c.innerText.toLowerCase()).join(' ').trim();
+            const isCorrect = q.correctAnswers.some(ans => ans.toLowerCase() === userStr);
+            revealResult(isCorrect, q.correctAnswers[0], q.explanation);
+        }
+
+        function checkCompletion(index) {
+            disableAllInputs();
+            const q = activeQuestions[currentStage];
+            revealResult(index === q.correctIndex, q.correctFull, q.explanation);
+        }
+
+        function disableAllInputs() {
+            const btns = document.querySelectorAll('button:not(#next-btn), .chunk');
+            btns.forEach(b => {
+                b.style.pointerEvents = 'none';
+                if(b.tagName === 'BUTTON') b.classList.add('opacity-50');
+            });
+        }
+
+        function revealResult(isCorrect, correctStr, explanation) {
+            if (isCorrect) {
+                correctCount++;
+                const percentage = Math.round((correctCount / activeQuestions.length) * 100);
+                scoreDisplay.innerText = `${percentage}%`;
+            } else {
+                wrongQuestions.push(activeQuestions[currentStage]);
+            }
+            
+            answerReveal.classList.remove('hidden');
+            const icon = document.getElementById('result-icon');
+            const title = document.getElementById('result-title');
+            
+            if (isCorrect) {
+                icon.innerHTML = '✅';
+                icon.className = 'w-[clamp(2.5rem,8vmin,3.5rem)] h-[clamp(2.5rem,8vmin,3.5rem)] rounded-full bg-emerald-100 flex items-center justify-center text-[clamp(1.25rem,4vmin,1.75rem)] animate-bounce';
+                title.innerText = "Excellent!";
+                title.className = "text-[clamp(0.65rem,2.5vmin,0.875rem)] font-bold uppercase tracking-wider text-emerald-600 mb-0.5";
+            } else {
+                icon.innerHTML = '❌';
+                icon.className = 'w-[clamp(2.5rem,8vmin,3.5rem)] h-[clamp(2.5rem,8vmin,3.5rem)] rounded-full bg-rose-100 flex items-center justify-center text-[clamp(1.25rem,4vmin,1.75rem)]';
+                title.innerText = "Incorrect";
+                title.className = "text-[clamp(0.65rem,2.5vmin,0.875rem)] font-bold uppercase tracking-wider text-rose-600 mb-0.5";
+                document.getElementById('game-container').classList.add('shake');
+                setTimeout(() => document.getElementById('game-container').classList.remove('shake'), 500);
+            }
+
+            document.getElementById('correct-text').innerText = correctStr;
+            document.getElementById('explanation-text').innerText = explanation;
+            document.getElementById('next-btn').onclick = nextStage;
+        }
+
+        function nextStage() {
+            currentStage++;
+            if (currentStage < activeQuestions.length) initStage();
+            else showFinal();
+        }
+
+        function showFinal() {
+            const isPerfect = wrongQuestions.length === 0;
+            const finalPercentage = Math.round((correctCount / activeQuestions.length) * 100);
+            progress.style.width = '100%';
+            answerReveal.classList.add('hidden');
+            
+            let reviewHtml = '';
+            if (!isPerfect) {
+                reviewHtml = `
+                    <div class="flex-1 min-h-0 flex flex-col w-full text-left bg-white/40 p-[clamp(0.75rem,2vmin,1.25rem)] rounded-[clamp(0.75rem,2vmin,1.25rem)] border border-slate-200 mt-[clamp(0.5rem,2vh,1rem)] overflow-hidden">
+                        <h4 class="font-bold text-slate-800 border-b pb-1 mb-[clamp(0.5rem,1.5vh,1rem)] text-[clamp(0.85rem,3vmin,1.1rem)] shrink-0">Mistakes to Review:</h4>
+                        <div class="flex-1 overflow-y-auto space-y-[clamp(0.5rem,1.5vh,0.75rem)] pr-1">
+                            ${wrongQuestions.map(q => `
+                                <div class="bg-white p-[clamp(0.75rem,2vmin,1rem)] rounded-xl border-l-4 border-rose-400 shadow-sm">
+                                    <p class="text-[clamp(0.5rem,1.5vmin,0.65rem)] font-bold text-slate-400 uppercase mb-0.5 leading-none">${q.context}</p>
+                                    <p class="font-bold text-slate-800 text-[clamp(0.75rem,2.5vmin,1rem)] mb-0.5 leading-tight">${q.type === 'completion' ? q.text : (q.type === 'correctness' ? q.text : q.original)}</p>
+                                    <p class="text-rose-600 text-[clamp(0.65rem,2vmin,0.85rem)] font-medium italic leading-snug">Rule: ${q.explanation}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            gameContainer.innerHTML = `
+                <div class="animate-pop w-full h-full flex flex-col md:flex-row gap-[clamp(1rem,3vw,2rem)] items-center justify-center max-w-5xl mx-auto p-1 overflow-hidden">
+                    
+                    <!-- Left/Top: Score Area -->
+                    <div class="shrink-0 flex flex-col items-center justify-center w-full md:w-1/2 flex-1 md:flex-none">
+                        <div class="text-[clamp(3rem,12vmin,5rem)] leading-none mb-2">${isPerfect ? '🥇' : '📈'}</div>
+                        <h2 class="text-[clamp(1.5rem,6vmin,2.5rem)] font-extrabold text-slate-900 mb-1 leading-tight text-center">${isPerfect ? 'Perfect Score!' : 'Room to Grow'}</h2>
+                        <p class="text-slate-500 font-medium text-[clamp(0.8rem,3vmin,1.1rem)] leading-snug text-center mb-[clamp(1rem,3vh,1.5rem)]">${isPerfect ? 'You are a total Inversion Master.' : 'Redo your mistakes until you reach 100% accuracy.'}</p>
+                        
+                        <div class="bg-white/60 backdrop-blur-sm py-[clamp(1rem,3vmin,1.5rem)] px-[clamp(2rem,6vmin,3rem)] rounded-[clamp(1rem,3vmin,1.5rem)] border border-slate-200 shadow-sm flex flex-col items-center w-full max-w-sm">
+                            <span class="text-[clamp(2.5rem,8vmin,4rem)] font-black text-indigo-600 leading-none">${finalPercentage}%</span>
+                            <p class="text-indigo-400 font-bold uppercase text-[clamp(0.55rem,2vmin,0.75rem)] tracking-widest mt-1">Accuracy</p>
+                        </div>
+
+                        ${isPerfect ? `
+                            <button onclick="startPractice()" class="w-full max-w-sm bg-slate-900 text-white py-[clamp(0.75rem,2vh,1rem)] rounded-xl font-bold text-[clamp(0.9rem,3vmin,1.1rem)] hover:bg-black shadow-lg active:scale-95 transition-all mt-[clamp(1rem,3vh,1.5rem)]">New Practice Set</button>
+                        ` : ''}
+                    </div>
+
+                    <!-- Right/Bottom: Review Area (Only if not perfect) -->
+                    ${!isPerfect ? `
+                        <div class="flex-1 min-h-0 w-full md:w-1/2 flex flex-col h-full overflow-hidden">
+                            ${reviewHtml}
+                            <div class="grid grid-cols-2 gap-[clamp(0.5rem,2vmin,1rem)] shrink-0 mt-[clamp(0.75rem,2vh,1.25rem)]">
+                                <button onclick="startPractice(true)" class="bg-indigo-600 text-white py-[clamp(0.65rem,2vh,1rem)] rounded-xl font-bold text-[clamp(0.8rem,2.5vmin,1rem)] hover:bg-indigo-700 shadow-md active:scale-95 transition-all w-full flex items-center justify-center leading-tight px-2 text-center">Retry Mistakes</button>
+                                <button onclick="startPractice()" class="bg-slate-900 text-white py-[clamp(0.65rem,2vh,1rem)] rounded-xl font-bold text-[clamp(0.8rem,2.5vmin,1rem)] hover:bg-black shadow-md active:scale-95 transition-all w-full flex items-center justify-center leading-tight px-2 text-center">New Practice</button>
+                            </div>
+                        </div>
+                    ` : ''}
+
+                </div>
+            `;
+        }
+
+        window.onload = showTutorial;
+    </script>
+</body>
+</html>
